@@ -2,6 +2,9 @@ import smtplib
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 import pytest
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import index
 from max_print_bot.agent import process_print_queue
