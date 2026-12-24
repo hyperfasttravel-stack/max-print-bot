@@ -14,10 +14,12 @@ from urllib.parse import unquote
 from max_print_bot.config import load_config
 from max_print_bot.logger import get_logger
 
-CFG = load_config()
+try:
+    CFG = load_config()
+except Exception:
+    CFG = {}
 LOG = get_logger("cloud_webhook", to_file=False)
 MAX_API_BASE = "https://platform-" + "api2.max.ru"
-MAX_TOKEN = CFG["max"]["token"]
 SSL_CTX = ssl._create_unverified_context()
 
 EXT_BY_MIME = {
@@ -42,7 +44,7 @@ def max_api_request(path: str, payload=None, method: str = "POST", cid: str = "-
         req = urllib.request.Request(
             url,
             data=data,
-            headers={"Authorization": MAX_TOKEN, "Content-Type": "application/json"},
+            headers={"Authorization": (CFG.get("max") or {}).get("token", ""),},
             method=method,
         )
         try:

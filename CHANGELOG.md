@@ -1,3 +1,6 @@
+### [1.0.2] — 2026-12-24
+- fix: safe config import when config.yaml is absent in CI
+
 ### [1.0.1] — 2026-12-24
 - Что изменилось в этой версии
 
