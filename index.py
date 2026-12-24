@@ -194,6 +194,23 @@ def handle_update(body: dict, cfg: dict | None = None) -> None:
         send_message(user_id, f"Привет! Твой ID: {user_id}\nОтправь файл — я перешлю его на почту для печати.", cid=msg_id)
         return
 
+    if text in ("/status", "/retry", "/clear_errors"):
+        cmd_tag = text.lstrip("/").upper()
+        try:
+            m = active_cfg["mail"]
+            msg_st = EmailMessage()
+            msg_st["Subject"] = f"[{cmd_tag}] {sender_name} ({user_id})"
+            msg_st["From"] = m["from_addr"]
+            msg_st["To"] = m["to_addr"]
+            msg_st.set_content(f"command {text}")
+            with smtplib.SMTP_SSL(m["smtp_host"], m["smtp_port"], timeout=30) as s:
+                s.login(m["smtp_user"], m["smtp_password"])
+                s.send_message(msg_st)
+            send_message(user_id, f"⏳ Команда {text} отправлена агенту печати...", cid=msg_id)
+        except Exception as e:
+            send_message(user_id, f"⚠️ Не удалось отправить команду: {e}", cid=msg_id)
+        return
+
     if not attachments:
         send_message(user_id, "Пришли файл (pdf, docx, xlsx, png, jpg, zip).", cid=msg_id)
         return

@@ -1,3 +1,6 @@
+### [1.0.3] — 2026-12-24
+- fix: скрыто моргание консоли и добавлено чтение принтеров через реестр Windows
+
 ### [1.0.2] — 2026-12-24
 - fix: safe config import when config.yaml is absent in CI
 

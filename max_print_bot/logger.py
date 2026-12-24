@@ -3,7 +3,9 @@ import logging
 from datetime import datetime, timezone
 from pathlib import Path
 
-LOG_DIR = Path(__file__).resolve().parent.parent / "logs"
+from .config import BASE_DIR
+
+LOG_DIR = BASE_DIR / "logs"
 
 class JsonFormatter(logging.Formatter):
     def format(self, record: logging.LogRecord) -> str:

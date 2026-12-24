@@ -3,21 +3,24 @@ import imaplib
 import json
 import re
 import ssl
+import subprocess
 import time
 import urllib.error
 import urllib.request
 from email.header import decode_header
 from pathlib import Path
 
-from .config import load_config
+from .config import BASE_DIR, load_config
 from .db import cleanup_old_jobs, get_conn, get_db_path, init_db
 from .logger import get_logger
 from .printer import print_file
 
-INBOX_DIR = Path(__file__).resolve().parent.parent / "inbox"
+INBOX_DIR = BASE_DIR / "inbox"
 INBOX_DIR.mkdir(exist_ok=True)
 SSL_CTX = ssl._create_unverified_context()
 LOG = get_logger("print_agent", to_file=True)
+NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000)
+
 
 def decode_mime(value: str) -> str:
     if not value:
@@ -29,6 +32,7 @@ def decode_mime(value: str) -> str:
         else:
             res.append(text)
     return "".join(res)
+
 
 def notify_user(cfg: dict, user_id: str, text: str, cid: str = "-") -> bool:
     if not user_id:
@@ -58,6 +62,59 @@ def notify_user(cfg: dict, user_id: str, text: str, cid: str = "-") -> bool:
         if attempt < 3:
             time.sleep(delays[attempt - 1])
     return False
+
+
+def get_windows_printers() -> list[str]:
+    try:
+        import winreg
+        printers = []
+        key_path = r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Print\Printers"
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, key_path) as key:
+            count = winreg.QueryInfoKey(key)[0]
+            for i in range(count):
+                printers.append(winreg.EnumKey(key, i))
+        if printers:
+            return printers
+    except Exception:
+        pass
+    try:
+        res = subprocess.run(
+            ["powershell", "-NoProfile", "-WindowStyle", "Hidden", "-Command", "Get-Printer | Select-Object -ExpandProperty Name"],
+            capture_output=True,
+            encoding="cp866",
+            errors="ignore",
+            timeout=10,
+            creationflags=NO_WINDOW,
+        )
+        return [ln.strip() for ln in (res.stdout or "").splitlines() if ln.strip()]
+    except Exception:
+        return []
+
+
+def _reply_status(cfg: dict, user_id: str, db_path: Path | None = None) -> None:
+    conn = get_conn(db_path)
+    cur = conn.cursor()
+    cur.execute("SELECT status, COUNT(*) FROM jobs GROUP BY status")
+    stats = dict(cur.fetchall())
+    cur.execute("SELECT file_name, last_error FROM jobs WHERE status='failed' ORDER BY id DESC LIMIT 3")
+    fails = cur.fetchall()
+    conn.close()
+
+    printers = get_windows_printers()
+    active_prn = (cfg.get("printer") or {}).get("name") or "По умолчанию"
+    lines = [
+        "🟢 Агент печати в сети",
+        f"🖨️ Выбранный принтер: {active_prn}",
+        f"📋 Принтеры в системе: {', '.join(printers) if printers else 'не найдены'}",
+        f"📊 Очередь: в работе={stats.get('downloaded', 0)}, напечатано={stats.get('notified', 0) + stats.get('printed', 0)}, ошибок={stats.get('failed', 0)}",
+    ]
+    if fails:
+        lines.append("⚠️ Последние ошибки:")
+        for f in fails:
+            lines.append(f"• {f['file_name']}: {f['last_error']}")
+
+    notify_user(cfg, user_id, "\n".join(lines), cid="status")
+
 
 def fetch_mail_to_db(cfg: dict, db_path: Path | None = None) -> int:
     m = cfg["mail"]
@@ -102,6 +159,33 @@ def fetch_mail_to_db(cfg: dict, db_path: Path | None = None) -> int:
                     msg = email.message_from_bytes(msg_data[0][1])
                     subject = decode_mime(msg.get("Subject", ""))
                     msg_id = msg.get("Message-ID") or f"{folder}_{num.decode()}"
+
+                    if "[STATUS]" in subject:
+                        uid_match = re.search(r"\((\d+)\)", subject)
+                        user_id = uid_match.group(1) if uid_match else ""
+                        _reply_status(cfg, user_id, db_path)
+                        mail.store(num, "+FLAGS", "\\Seen")
+                        continue
+
+                    if "[RETRY]" in subject:
+                        uid_match = re.search(r"\((\d+)\)", subject)
+                        user_id = uid_match.group(1) if uid_match else ""
+                        cur.execute("UPDATE jobs SET status='downloaded', attempts=0, last_error=NULL WHERE status='failed'")
+                        cnt = cur.rowcount
+                        conn.commit()
+                        notify_user(cfg, user_id, f"🔄 Возвращено в очередь печати: {cnt} файл(ов).", cid="retry")
+                        mail.store(num, "+FLAGS", "\\Seen")
+                        continue
+
+                    if "[CLEAR_ERRORS]" in subject:
+                        uid_match = re.search(r"\((\d+)\)", subject)
+                        user_id = uid_match.group(1) if uid_match else ""
+                        cur.execute("DELETE FROM jobs WHERE status='failed'")
+                        cnt = cur.rowcount
+                        conn.commit()
+                        notify_user(cfg, user_id, f"🧹 Удалено ошибочных задач: {cnt}.", cid="clear_errors")
+                        mail.store(num, "+FLAGS", "\\Seen")
+                        continue
 
                     if prefix not in subject:
                         continue
@@ -150,6 +234,7 @@ def fetch_mail_to_db(cfg: dict, db_path: Path | None = None) -> int:
             mail.logout()
         except Exception:
             pass
+
 
 def process_print_queue(cfg: dict, db_path: Path | None = None) -> bool:
     max_retries = cfg.get("printer", {}).get("max_retries", 3)
@@ -200,12 +285,14 @@ def process_print_queue(cfg: dict, db_path: Path | None = None) -> bool:
     finally:
         conn.close()
 
+
 def run_agent(cfg: dict) -> None:
     db_path = get_db_path(cfg)
     init_db(db_path)
     retention_days = (cfg.get("storage") or {}).get("retention_days", 7)
     last_cleanup = 0.0
-    LOG.info("Agent started, polling IMAP...")
+    printers = get_windows_printers()
+    LOG.info(f"Agent started. Printers: {printers}")
 
     while True:
         if time.time() - last_cleanup > 86400:
@@ -223,7 +310,8 @@ def run_agent(cfg: dict) -> None:
         except Exception as e:
             LOG.error(f"Queue process error: {e}")
 
-        time.sleep(5)
+        time.sleep(10)
+
 
 if __name__ == "__main__":
     run_agent(load_config())

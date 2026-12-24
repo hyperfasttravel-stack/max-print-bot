@@ -1,8 +1,12 @@
 import os
+import sys
 from pathlib import Path
 import yaml
 
-BASE_DIR = Path(__file__).resolve().parent.parent
+if getattr(sys, "frozen", False):
+    BASE_DIR = Path(sys.executable).resolve().parent
+else:
+    BASE_DIR = Path(__file__).resolve().parent.parent
 
 def load_config(config_path: Path | None = None) -> dict:
     path = config_path or (BASE_DIR / "config.yaml")

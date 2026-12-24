@@ -4,6 +4,9 @@ import subprocess
 import time
 from pathlib import Path
 
+NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000)
+
+
 def _prepare_printable(file_path: Path) -> Path:
     if file_path.suffix.lower() in (".webp", ".bmp", ".gif", ".tiff"):
         from PIL import Image
@@ -12,6 +15,7 @@ def _prepare_printable(file_path: Path) -> Path:
             img.convert("RGB").save(png_path, "PNG")
         return png_path
     return file_path
+
 
 def _render_to_virtual_pdf(target: Path, out_pdf: Path) -> None:
     ext = target.suffix.lower()
@@ -54,6 +58,7 @@ def _render_to_virtual_pdf(target: Path, out_pdf: Path) -> None:
             y -= 16
     c.save()
 
+
 def _wait_spooler_completion(printer_name: str, timeout_sec: int = 45) -> None:
     if not printer_name:
         time.sleep(3)
@@ -68,12 +73,14 @@ def _wait_spooler_completion(printer_name: str, timeout_sec: int = 45) -> None:
 
     while time.time() < deadline:
         res = subprocess.run(
-            ["powershell", "-NoProfile", "-Command", ps_cmd],
+            ["powershell", "-NoProfile", "-WindowStyle", "Hidden", "-Command", ps_cmd],
             capture_output=True,
-            text=True,
+            encoding="cp866",
+            errors="ignore",
             timeout=10,
+            creationflags=NO_WINDOW,
         )
-        lines = [ln.strip() for ln in res.stdout.splitlines() if ln.strip()]
+        lines = [ln.strip() for ln in (res.stdout or "").splitlines() if ln.strip()]
         if lines:
             saw_job = True
             for ln in lines:
@@ -83,6 +90,7 @@ def _wait_spooler_completion(printer_name: str, timeout_sec: int = 45) -> None:
         elif saw_job:
             return
         time.sleep(1.5)
+
 
 def print_file(cfg: dict, file_path: Path) -> None:
     prn = cfg.get("printer", {})
@@ -110,15 +118,15 @@ def print_file(cfg: dict, file_path: Path) -> None:
         else:
             cmd.append("-print-to-default")
         cmd.append(str(target))
-        subprocess.run(cmd, check=True, timeout=60)
+        subprocess.run(cmd, check=True, timeout=60, creationflags=NO_WINDOW)
         _wait_spooler_completion(printer_name)
         return
 
     if target.suffix.lower() in (".png", ".jpg", ".jpeg"):
         if printer_name:
-            subprocess.run(["mspaint.exe", "/pt", str(target), printer_name], check=True, timeout=60)
+            subprocess.run(["mspaint.exe", "/pt", str(target), printer_name], check=True, timeout=60, creationflags=NO_WINDOW)
         else:
-            subprocess.run(["mspaint.exe", "/p", str(target)], check=True, timeout=60)
+            subprocess.run(["mspaint.exe", "/p", str(target)], check=True, timeout=60, creationflags=NO_WINDOW)
         _wait_spooler_completion(printer_name)
         return
 
