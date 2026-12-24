@@ -1,4 +1,4 @@
-![Tests](https://github.commax-print-bot/actions/workflows/tests.yml/badge.svg)
+![Tests](https://github.com/hyperfasttravel-stack/max-print-bot/actions/workflows/tests.yml/badge.svg)
 
 # max-print-bot
 
@@ -43,6 +43,9 @@ python -m pytest -v
 ```
 
 ## Changelog
+
+### [1.0.1] — 2026-12-24
+- Что изменилось в этой версии
 
 ### [1.0.0] — 2026-12-24
 - Первый релиз бота печати для MAX
