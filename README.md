@@ -1,0 +1,56 @@
+![Tests](https://github.commax-print-bot/actions/workflows/tests.yml/badge.svg)
+
+# max-print-bot
+
+Проект max-print-bot
+
+## Стек
+
+- Python 3.12+
+- pyyaml
+- pillow
+- reportlab
+- pytest
+
+## Функционал
+
+- Конфигурация через YAML и переменные окружения
+- Автоматическая установка зависимостей и автозапуск (install.bat)
+- Модуль `index.py`
+- Модуль `main.py`
+- Модуль `max_print_bot/__init__.py`
+- Модуль `max_print_bot/agent.py`
+- Модуль `max_print_bot/bot.py`
+- Модуль `max_print_bot/config.py`
+- Модуль `max_print_bot/db.py`
+- Модуль `max_print_bot/logger.py`
+
+## Установка и запуск
+
+```bash
+git clone https://github.commax-print-bot.git
+cd max-print-bot
+copy config.example.yaml config.yaml
+install.bat
+```
+
+## Использование
+
+```bash
+python -m max_print_bot.agent
+python -m server
+python -m pytest -v
+```
+
+## Changelog
+
+### [1.0.0] — 2026-12-24
+- Первый релиз бота печати для MAX
+
+
+
+Полный список — в [CHANGELOG.md](./CHANGELOG.md).
+
+## Лицензия
+
+MIT — см. [LICENSE](./LICENSE). Подробности — в [TESTING.md](./TESTING.md).

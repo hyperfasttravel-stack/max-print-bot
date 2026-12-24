@@ -1,0 +1,30 @@
+max:
+  token: ""
+
+mail:
+  smtp_host: "smtp.mail.ru"
+  smtp_port: 465
+  imap_host: "imap.mail.ru"
+  imap_port: 993
+  smtp_user: "your_mail@bk.ru"
+  smtp_password: ""
+  from_addr: "your_mail@bk.ru"
+  to_addr: "your_mail@bk.ru"
+  subject_prefix: "[Печать]"
+
+printer:
+  name: "Microsoft Print to PDF"
+  sumatra_path: ""
+  dry_run: false
+  max_retries: 3
+
+limits:
+  max_file_mb: 50
+  allowed_ext: []
+
+storage:
+  db_path: "db.sqlite3"
+  retention_days: 7
+
+users:
+  allowed_ids: []

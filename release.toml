@@ -1,0 +1,45 @@
+[project]
+name = "max-print-bot"
+description = "Проект max-print-bot"
+stack = [
+    "Python 3.12+",
+    "pyyaml",
+    "pillow",
+    "reportlab",
+    "pytest",
+]
+features = [
+    "Конфигурация через YAML и переменные окружения",
+    "Автоматическая установка зависимостей и автозапуск (install.bat)",
+    "Модуль `index.py`",
+    "Модуль `main.py`",
+    "Модуль `max_print_bot/__init__.py`",
+    "Модуль `max_print_bot/agent.py`",
+    "Модуль `max_print_bot/bot.py`",
+    "Модуль `max_print_bot/config.py`",
+    "Модуль `max_print_bot/db.py`",
+    "Модуль `max_print_bot/logger.py`",
+]
+checked = [
+    "Конфигурация через YAML и переменные окружения",
+    "Автоматическая установка зависимостей и автозапуск (install.bat)",
+    "Модуль `index.py`",
+    "Модуль `main.py`",
+    "Модуль `max_print_bot/__init__.py`",
+    "Модуль `max_print_bot/agent.py`",
+    "Модуль `max_print_bot/bot.py`",
+    "Модуль `max_print_bot/config.py`",
+    "Модуль `max_print_bot/db.py`",
+    "Модуль `max_print_bot/logger.py`",
+]
+install = [
+    "git clone https://github.commax-print-bot.git",
+    "cd max-print-bot",
+    "copy config.example.yaml config.yaml",
+    "install.bat",
+]
+usage = [
+    "python -m max_print_bot.agent",
+    "python -m server",
+    "python -m pytest -v",
+]
