@@ -28,7 +28,7 @@
 ## Установка и запуск
 
 ```bash
-git clone https://github.commax-print-bot.git
+git clone https://github.com/hyperfasttravel-stack/max-print-bot.git
 cd max-print-bot
 copy config.example.yaml config.yaml
 install.bat
@@ -38,11 +38,15 @@ install.bat
 
 ```bash
 python -m max_print_bot.agent
+python -m run_agent
 python -m server
 python -m pytest -v
 ```
 
 ## Changelog
+
+### [1.1.0] — 2026-12-24
+- feat: добавлена сборка в exe, автозапуск Ассистента и установщик install_exe.bat
 
 ### [1.0.3] — 2026-12-24
 - fix: скрыто моргание консоли и добавлено чтение принтеров через реестр Windows

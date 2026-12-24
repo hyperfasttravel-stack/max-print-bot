@@ -33,13 +33,14 @@ checked = [
     "Модуль `max_print_bot/logger.py`",
 ]
 install = [
-    "git clone https://github.commax-print-bot.git",
+    "git clone https://github.com/hyperfasttravel-stack/max-print-bot.git",
     "cd max-print-bot",
     "copy config.example.yaml config.yaml",
     "install.bat",
 ]
 usage = [
     "python -m max_print_bot.agent",
+    "python -m run_agent",
     "python -m server",
     "python -m pytest -v",
 ]

@@ -14,3 +14,6 @@ staticfiles/
 .env
 *.log
 *.egg-info/
+build/
+dist/
+*.exe
