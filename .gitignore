@@ -17,3 +17,4 @@ staticfiles/
 build/
 dist/
 *.exe
+*.zip

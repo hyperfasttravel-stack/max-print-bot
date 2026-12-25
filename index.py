@@ -39,12 +39,13 @@ def max_api_request(path: str, payload=None, method: str = "POST", cid: str = "-
     url = f"{MAX_API_BASE}{path}"
     data = json.dumps(payload).encode("utf-8") if payload is not None else None
     delays = [1, 3, 7]
+    token = (CFG.get("max") or {}).get("token", "")
 
     for attempt in range(1, 4):
         req = urllib.request.Request(
             url,
             data=data,
-            headers={"Authorization": (CFG.get("max") or {}).get("token", ""),},
+            headers={"Authorization": token, "Content-Type": "application/json"},
             method=method,
         )
         try:
@@ -65,6 +66,10 @@ def max_api_request(path: str, payload=None, method: str = "POST", cid: str = "-
 
 def send_message(user_id: str, text: str, cid: str = "-") -> None:
     max_api_request(f"/messages?user_id={user_id}", {"text": text}, method="POST", cid=cid)
+
+def resolve_target_email(cfg: dict, user_id: str) -> str:
+    routes = cfg.get("routes") or {}
+    return routes.get(str(user_id)) or routes.get("default") or (cfg.get("mail") or {}).get("to_addr", "")
 
 def detect_ext_by_bytes(data: bytes) -> str:
     if data.startswith(b"%PDF"):
@@ -127,15 +132,24 @@ def build_email_subject(prefix: str, sender_name: str, user_id: str, file_name: 
     ext = Path(file_name).suffix.lower()
     return f"{prefix} {sender_name} ({user_id}) | {ext} | {date_str} | {file_name}"
 
-def send_email_with_retry(cfg: dict, file_name: str, file_bytes: bytes, user_id: str, sender_name: str, cid: str = "-") -> None:
+def send_email_with_retry(
+    cfg: dict,
+    file_name: str,
+    file_bytes: bytes,
+    user_id: str,
+    sender_name: str,
+    cid: str = "-",
+    target_email: str | None = None,
+) -> None:
     m = cfg["mail"]
+    to_addr = target_email or resolve_target_email(cfg, user_id)
     date_str = datetime.now().strftime("%Y-%m-%d")
     ext = Path(file_name).suffix.lower()
 
     msg = EmailMessage()
     msg["Subject"] = build_email_subject(m["subject_prefix"], sender_name, user_id, file_name, date_str)
     msg["From"] = m["from_addr"]
-    msg["To"] = m["to_addr"]
+    msg["To"] = to_addr
     msg.set_content(
         f"Дата: {date_str}\n"
         f"Отправитель: {sender_name}\n"
@@ -158,7 +172,7 @@ def send_email_with_retry(cfg: dict, file_name: str, file_bytes: bytes, user_id:
             with smtplib.SMTP_SSL(m["smtp_host"], m["smtp_port"], timeout=30) as s:
                 s.login(m["smtp_user"], m["smtp_password"])
                 s.send_message(msg)
-            LOG.info(f"Email sent: {file_name}", extra={"correlation_id": cid})
+            LOG.info(f"Email sent to {to_addr}: {file_name}", extra={"correlation_id": cid})
             return
         except Exception as e:
             last_err = e
@@ -190,8 +204,14 @@ def handle_update(body: dict, cfg: dict | None = None) -> None:
         send_message(user_id, f"⛔ Нет доступа к печати. Твой ID: {user_id}", cid=msg_id)
         return
 
+    target_email = resolve_target_email(active_cfg, user_id)
+
     if text == "/start":
-        send_message(user_id, f"Привет! Твой ID: {user_id}\nОтправь файл — я перешлю его на почту для печати.", cid=msg_id)
+        send_message(
+            user_id,
+            f"Привет! Твой ID: {user_id}\nНазначенный ящик печати: {target_email}\nОтправь файл — я перешлю его на печать.",
+            cid=msg_id,
+        )
         return
 
     if text in ("/status", "/retry", "/clear_errors"):
@@ -201,23 +221,24 @@ def handle_update(body: dict, cfg: dict | None = None) -> None:
             msg_st = EmailMessage()
             msg_st["Subject"] = f"[{cmd_tag}] {sender_name} ({user_id})"
             msg_st["From"] = m["from_addr"]
-            msg_st["To"] = m["to_addr"]
+            msg_st["To"] = target_email
             msg_st.set_content(f"command {text}")
             with smtplib.SMTP_SSL(m["smtp_host"], m["smtp_port"], timeout=30) as s:
                 s.login(m["smtp_user"], m["smtp_password"])
                 s.send_message(msg_st)
-            send_message(user_id, f"⏳ Команда {text} отправлена агенту печати...", cid=msg_id)
+            send_message(user_id, f"⏳ Команда {text} отправлена ({target_email})...", cid=msg_id)
         except Exception as e:
             send_message(user_id, f"⚠️ Не удалось отправить команду: {e}", cid=msg_id)
         return
 
     if not attachments:
-        send_message(user_id, "Пришли файл (pdf, docx, xlsx, png, jpg, zip).", cid=msg_id)
+        send_message(user_id, "Пришли файл (pdf, docx, xlsx, png, jpg, zip) или команду /status.", cid=msg_id)
         return
 
     limits = active_cfg.get("limits") or {}
     raw_allowed = limits.get("allowed_ext")
     allowed_ext = [e.lower() for e in raw_allowed] if raw_allowed else []
+    blocked_ext = {".exe", ".bat", ".cmd", ".scr", ".ps1", ".vbs", ".msi"}
     max_mb = limits.get("max_file_mb") or 50
     max_bytes = max_mb * 1024 * 1024
 
@@ -235,14 +256,13 @@ def handle_update(body: dict, cfg: dict | None = None) -> None:
 
             orig_name = extract_filename(att, cd, ct, f"file_{idx}", data)
             ext = Path(orig_name).suffix.lower()
-            blocked_ext = {".exe", ".bat", ".cmd", ".scr", ".ps1", ".vbs", ".msi"}
             if ext in blocked_ext or (allowed_ext and ext not in allowed_ext):
                 send_message(user_id, f"⚠️ Формат «{ext}» запрещён для печати.", cid=msg_id)
                 continue
 
             final_name = f"{user_id}_{msg_id}_{orig_name}"
-            send_email_with_retry(active_cfg, final_name, data, user_id, sender_name, cid=msg_id)
-            send_message(user_id, f"📥 Файл «{orig_name}» принят и передан в очередь печати.", cid=msg_id)
+            send_email_with_retry(active_cfg, final_name, data, user_id, sender_name, cid=msg_id, target_email=target_email)
+            send_message(user_id, f"📥 Файл «{orig_name}» принят и передан на принтер ({target_email}).", cid=msg_id)
         except Exception as e:
             LOG.error(f"Attachment processing failed: {e}", extra={"correlation_id": msg_id})
             send_message(user_id, f"⚠️ Ошибка обработки файла: {e}", cid=msg_id)
