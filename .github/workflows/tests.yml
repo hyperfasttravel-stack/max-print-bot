@@ -9,4 +9,4 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install pytest && if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
-         - run: python -m pytest -v
+      - run: python -m pytest -v
