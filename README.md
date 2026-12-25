@@ -51,7 +51,7 @@ python -m pytest -v
     tasklist | findstr /I \"max-print-agent\
     
     Перезапуск после правки config.yaml:
-    "taskkill /F /IM max-print-agent.exe && start \"\" /D \"%LOCALAPPDATA%\\MaxPrintBot\" \"%LOCALAPPDATA%\\MaxPrintBot\\max-print-agent.exe\
+    taskkill /F /IM max-print-agent.exe && start \"\" /D \"%LOCALAPPDATA%\\MaxPrintBot\" \"%LOCALAPPDATA%\\MaxPrintBot\\max-print-agent.exe\
    
     Остановка всех процессов:
     taskkill /F /IM max-print-agent.exe /IM Assistant.exe /IM SumatraPDF.exe
