@@ -43,6 +43,24 @@ python -m server
 python -m pytest -v
 ```
 
+## Полезные команды
+    Запуск из исходников:
+    python -m max_print_bot.agent
+  
+    Проверка, запущен ли фоновый агент:
+    tasklist | findstr /I \"max-print-agent\
+    
+    Перезапуск после правки config.yaml:
+    "taskkill /F /IM max-print-agent.exe && start \"\" /D \"%LOCALAPPDATA%\\MaxPrintBot\" \"%LOCALAPPDATA%\\MaxPrintBot\\max-print-agent.exe\
+   
+    Остановка всех процессов:
+    taskkill /F /IM max-print-agent.exe /IM Assistant.exe /IM SumatraPDF.exe
+    
+    Полное удаление с ПК (включая автозагрузку):
+    taskkill /F /IM max-print-agent.exe /IM Assistant.exe & del /f /q \"%APPDATA%\\Microsoft\\Windows\\Start Menu\\Programs\\Startup\\MaxPrintAgent.lnk\" & rmdir /s /q \"%LOCALAPPDATA%\\MaxPrintBot\
+
+
+
 ## Changelog
 
 ### [1.1.2] — 2026-12-25
