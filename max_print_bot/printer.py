@@ -1,11 +1,16 @@
+from __future__ import annotations
+
 import os
 import shutil
 import subprocess
 import time
+
+
 from pathlib import Path
 
-NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000)
+from .config import BASE_DIR
 
+NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000)
 
 def _prepare_printable(file_path: Path) -> Path:
     if file_path.suffix.lower() in (".webp", ".bmp", ".gif", ".tiff"):
@@ -15,7 +20,6 @@ def _prepare_printable(file_path: Path) -> Path:
             img.convert("RGB").save(png_path, "PNG")
         return png_path
     return file_path
-
 
 def _render_to_virtual_pdf(target: Path, out_pdf: Path) -> None:
     ext = target.suffix.lower()
@@ -58,40 +62,6 @@ def _render_to_virtual_pdf(target: Path, out_pdf: Path) -> None:
             y -= 16
     c.save()
 
-
-def _wait_spooler_completion(printer_name: str, timeout_sec: int = 45) -> None:
-    if not printer_name:
-        time.sleep(3)
-        return
-
-    ps_cmd = (
-        f"$jobs = Get-PrintJob -PrinterName '{printer_name}' -ErrorAction SilentlyContinue; "
-        "$jobs | ForEach-Object { \"$($_.Id)|$($_.JobStatus)\" }"
-    )
-    deadline = time.time() + timeout_sec
-    saw_job = False
-
-    while time.time() < deadline:
-        res = subprocess.run(
-            ["powershell", "-NoProfile", "-WindowStyle", "Hidden", "-Command", ps_cmd],
-            capture_output=True,
-            encoding="cp866",
-            errors="ignore",
-            timeout=10,
-            creationflags=NO_WINDOW,
-        )
-        lines = [ln.strip() for ln in (res.stdout or "").splitlines() if ln.strip()]
-        if lines:
-            saw_job = True
-            for ln in lines:
-                status = ln.split("|", 1)[-1]
-                if any(err in status for err in ("Error", "Offline", "PaperOut", "Blocked")):
-                    raise RuntimeError(f"Ошибка спулера Windows: {status}")
-        elif saw_job:
-            return
-        time.sleep(1.5)
-
-
 def print_file(cfg: dict, file_path: Path) -> None:
     prn = cfg.get("printer", {})
     if prn.get("dry_run"):
@@ -99,8 +69,7 @@ def print_file(cfg: dict, file_path: Path) -> None:
         return
 
     target = _prepare_printable(file_path)
-    sumatra = prn.get("sumatra_path") or ""
-    printer_name = prn.get("name") or ""
+    printer_name = (prn.get("name") or "").strip()
 
     if printer_name == "Microsoft Print to PDF":
         out_dir = target.parent / "printed_pdf"
@@ -111,7 +80,11 @@ def print_file(cfg: dict, file_path: Path) -> None:
             raise RuntimeError("Виртуальный PDF не сформирован")
         return
 
-    if target.suffix.lower() == ".pdf" and sumatra and Path(sumatra).exists():
+    sumatra_cfg = prn.get("sumatra_path") or ""
+    local_sumatra = BASE_DIR / "SumatraPDF.exe"
+    sumatra = sumatra_cfg if (sumatra_cfg and Path(sumatra_cfg).exists()) else (str(local_sumatra) if local_sumatra.exists() else "")
+
+    if sumatra and target.suffix.lower() in (".pdf", ".png", ".jpg", ".jpeg", ".xps"):
         cmd = [sumatra, "-silent"]
         if printer_name:
             cmd.extend(["-print-to", printer_name])
@@ -119,19 +92,10 @@ def print_file(cfg: dict, file_path: Path) -> None:
             cmd.append("-print-to-default")
         cmd.append(str(target))
         subprocess.run(cmd, check=True, timeout=60, creationflags=NO_WINDOW)
-        _wait_spooler_completion(printer_name)
-        return
-
-    if target.suffix.lower() in (".png", ".jpg", ".jpeg"):
-        if printer_name:
-            subprocess.run(["mspaint.exe", "/pt", str(target), printer_name], check=True, timeout=60, creationflags=NO_WINDOW)
-        else:
-            subprocess.run(["mspaint.exe", "/p", str(target)], check=True, timeout=60, creationflags=NO_WINDOW)
-        _wait_spooler_completion(printer_name)
         return
 
     if printer_name:
         os.startfile(str(target), "printto", f'"{printer_name}"')
     else:
         os.startfile(str(target), "print")
-    _wait_spooler_completion(printer_name)
+    time.sleep(4)

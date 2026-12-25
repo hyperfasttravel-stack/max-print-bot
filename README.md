@@ -45,6 +45,9 @@ python -m pytest -v
 
 ## Changelog
 
+### [1.1.2] — 2026-12-25
+- fix: совместимость с Windows 7 (Python 3.8) и печать через SumatraPDF
+
 ### [1.1.1] — 2026-12-25
 - feat: маршрутизация по user_id (routes) и чтение принтеров через реестр Windows
 

@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import email
 import imaplib
 import json
@@ -7,6 +9,7 @@ import subprocess
 import time
 import urllib.error
 import urllib.request
+
 from email.header import decode_header
 from pathlib import Path
 
