@@ -52,18 +52,19 @@ python -m pytest -v
   tasklist | findstr /I "max-print-agent"
 Use code with caution.
 
-• Перезапустить агент после изменения config.yaml:bat
+• Перезапустить агент после изменения config.yaml: bat
+
 taskkill /F /IM max-print-agent.exe 2>nul && start "" /D "%LOCALAPPDATA%\MaxPrintBot" "%LOCALAPPDATA\(\%\MaxPrintBot\max-\)print-agent.exe"
 
 Use code with caution.
 
-• Остановить все процессы бота и помощников:bat
+• Остановить все процессы бота и помощников: bat
 
 taskkill /F /IM max-print-agent.exe /IM Assistant.exe /IM SumatraPDF.exe
 
 Use code with caution.
 
-• Полностью удалить агент с компьютера (включая автозагрузку):bat
+• Полностью удалить агент с компьютера (включая автозагрузку): bat
 
 taskkill /F /IM max-print-agent.exe /IM Assistant.exe 2>nul
 del /f /q "%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup\MaxPrintAgent.lnk" 2>nul
