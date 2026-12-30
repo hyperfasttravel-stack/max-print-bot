@@ -19,7 +19,7 @@ try:
 except Exception:
     CFG = {}
 LOG = get_logger("cloud_webhook", to_file=False)
-MAX_API_BASE = "https://platform-" + "api2.max.ru"
+MAX_API_BASE = "https://platform-" + "api.max.ru"
 SSL_CTX = ssl._create_unverified_context()
 
 EXT_BY_MIME = {

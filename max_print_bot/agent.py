@@ -4,12 +4,12 @@ import email
 import imaplib
 import json
 import re
+import socket
 import ssl
 import subprocess
 import time
 import urllib.error
 import urllib.request
-
 from email.header import decode_header
 from pathlib import Path
 
@@ -17,6 +17,8 @@ from .config import BASE_DIR, load_config
 from .db import cleanup_old_jobs, get_conn, get_db_path, init_db
 from .logger import get_logger
 from .printer import print_file
+
+socket.setdefaulttimeout(60)
 
 INBOX_DIR = BASE_DIR / "inbox"
 INBOX_DIR.mkdir(exist_ok=True)
@@ -40,7 +42,7 @@ def decode_mime(value: str) -> str:
 def notify_user(cfg: dict, user_id: str, text: str, cid: str = "-") -> bool:
     if not user_id:
         return False
-    base = "https://platform-" + "api2.max.ru"
+    base = "https://platform-" + "api.max.ru"
     url = f"{base}/messages?user_id={user_id}"
     data = json.dumps({"text": text}).encode("utf-8")
     delays = [1, 3, 7]
@@ -126,7 +128,7 @@ def fetch_mail_to_db(cfg: dict, db_path: Path | None = None) -> int:
     allowed_ext = [e.lower() for e in raw_allowed] if raw_allowed else []
     blocked_ext = {".exe", ".bat", ".cmd", ".scr", ".ps1", ".vbs", ".msi"}
 
-    mail = imaplib.IMAP4_SSL(m["imap_host"], m.get("imap_port", 993), ssl_context=SSL_CTX, timeout=60)
+    mail = imaplib.IMAP4_SSL(m["imap_host"], m.get("imap_port", 993), ssl_context=SSL_CTX)
     try:
         mail.login(m["smtp_user"], m["smtp_password"])
 
